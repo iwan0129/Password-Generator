@@ -1,200 +1,104 @@
-﻿using Password_Generator.Generators;
-using Password_Generator.Utilities;
-using System.ComponentModel;
+using Microsoft.AspNetCore.Components.WebView.WindowsForms;
+using System.Drawing;
+using System.IO;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
+using System.Windows.Resources;
+using System.Windows.Forms;
+using Password_Generator.Components;
 
-namespace Password_Generator
+namespace Password_Generator;
+
+public partial class MainWindow : Window
 {
-    /// <summary>
-    /// Interaction logic for MainWindow.xaml
-    /// </summary>
-    public partial class MainWindow : Window
+    private readonly BlazorWebView blazorWebView;
+    private readonly ContextMenuStrip trayContextMenu;
+    private readonly Icon trayAppIcon;
+    private readonly Stream trayIconStream;
+    private readonly NotifyIcon trayIcon;
+    private WindowState lastNonMinimizedState = WindowState.Normal;
+
+    public MainWindow()
     {
-        private readonly PasswordGenerator PasswordGen = new();
+        InitializeComponent();
 
-        private readonly SerialKeyGenerator SerialKeyGen = new();
-
-        public MainWindow()
+        StreamResourceInfo iconResource = System.Windows.Application.GetResourceStream(
+            new Uri("pack://application:,,,/Resources/PasswordGenerator.ico"))
+            ?? throw new InvalidOperationException("The application tray icon resource could not be loaded.");
+        trayIconStream = iconResource.Stream;
+        trayAppIcon = new Icon(trayIconStream);
+        trayContextMenu = new ContextMenuStrip();
+        trayContextMenu.Items.Add("Open Password Generator", null, (_, _) => RestoreFromTray());
+        trayContextMenu.Items.Add(new ToolStripSeparator());
+        trayContextMenu.Items.Add("Exit", null, (_, _) => Close());
+        trayIcon = new NotifyIcon
         {
-            InitializeComponent();
+            ContextMenuStrip = trayContextMenu,
+            Icon = trayAppIcon,
+            Text = "Password Generator",
+            Visible = true
+        };
+        trayIcon.DoubleClick += (_, _) => RestoreFromTray();
 
-            PasswordGenerator.IsChecked = true;
+        blazorWebView = new BlazorWebView
+        {
+            HostPage = "wwwroot\\index.html",
+            Services = ((App)System.Windows.Application.Current).Services
+        };
+        blazorWebView.BlazorWebViewInitializing += (_, args) =>
+        {
+            args.UserDataFolder = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Password Generator",
+                "WebView2");
+        };
+        blazorWebView.RootComponents.Add(new RootComponent("#app", typeof(Home), null));
+        webViewHost.Child = blazorWebView;
+    }
 
-            PasswordLengthBox.Text = "12";
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Minimized)
+        {
+            Hide();
+            return;
         }
 
-        private void BigLetterBox_Click(object sender, RoutedEventArgs e)
-        {
-            if (PasswordGenerator.IsChecked)
-            {
-                PasswordGen.UseBigLetters = BigLetterBox.IsChecked ?? false;
-            }
-            else if (SerialKeyGenerator.IsChecked)
-            {
-                SerialKeyGen.UseBigLetters = BigLetterBox.IsChecked ?? false;
-            }
-        }
+        lastNonMinimizedState = WindowState;
+        bool isMaximized = WindowState == WindowState.Maximized;
+        MaximizeGlyph.Visibility = isMaximized ? Visibility.Collapsed : Visibility.Visible;
+        RestoreGlyph.Visibility = isMaximized ? Visibility.Visible : Visibility.Collapsed;
+    }
 
-        private void DigitBox_Click(object sender, RoutedEventArgs e)
-        {
-            if (PasswordGenerator.IsChecked)
-            {
-                PasswordGen.UseDigits = DigitBox.IsChecked ?? false;
-            }
-            else if (SerialKeyGenerator.IsChecked)
-            {
-                SerialKeyGen.UseDigits = DigitBox.IsChecked ?? false;
-            }
-        }
+    private void MinimizeWindow_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState.Minimized;
 
-        private void GenerateButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (PasswordGenerator.IsChecked)
-            {
-                PasswordBox.Text = PasswordGen.Generate();
-            }
-            else if (SerialKeyGenerator.IsChecked)
-            {
-                PasswordBox.Text = SerialKeyGen.Generate();
-            }
-        }
+    private void RestoreFromTray()
+    {
+        Show();
+        WindowState = lastNonMinimizedState;
+        Activate();
+    }
 
-        private void LetterBox_Click(object sender, RoutedEventArgs e)
-        {
-            if (PasswordGenerator.IsChecked)
-            {
-                PasswordGen.UseLetters = LetterBox.IsChecked ?? false;
-            }
-            else if (SerialKeyGenerator.IsChecked)
-            {
-                SerialKeyGen.UseLetters = LetterBox.IsChecked ?? false;
-            }
-        }
-        private void MainWin_Closing(object sender, CancelEventArgs e)
-        {
-            PasswordGen?.Dispose();
+    internal void RestoreFromExternalActivation() =>
+        RestoreFromTray();
 
-            SerialKeyGen?.Dispose();
-        }
+    private void ToggleMaximizeWindow_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
 
-        private void PasswordGenerator_Click(object sender, RoutedEventArgs e)
-        {
-            if (!PasswordGenerator.IsChecked)
-            {
-                PasswordGenerator.IsChecked = true;
-            }
+    private void CloseWindow_Click(object sender, RoutedEventArgs e) =>
+        Close();
 
-            if (SerialKeyGenerator.IsChecked)
-            {
-                SerialKeyGenerator.IsChecked = false;
-
-                LetterBox.IsChecked = PasswordGen.UseLetters;
-
-                DigitBox.IsChecked = PasswordGen.UseDigits;
-
-                BigLetterBox.IsChecked = PasswordGen.UseBigLetters;
-
-                SymbolBox.IsChecked = PasswordGen.UseSymbols;
-
-                SpaceBox.IsChecked = PasswordGen.UseSpace;
-            }
-        }
-
-        private void PasswordLengthBox_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (!char.IsDigit(e.Key.ConvertToChar()) && e.Key != Key.Back)
-            {
-                e.Handled = true;
-            }
-        }
-
-        private void PasswordLengthBox_TextChanged(object sender, TextChangedEventArgs e)
-        {
-            if (!int.TryParse(PasswordLengthBox.Text, out PasswordGen.Length))
-            {
-                PasswordGen.Length = 0;
-            }
-        }
-
-        private void SerialKeyGenerator_Click(object sender, RoutedEventArgs e)
-        {
-            if (!SerialKeyGenerator.IsChecked)
-            {
-                SerialKeyGenerator.IsChecked = true;
-            }
-
-            if (PasswordGenerator.IsChecked)
-            {
-                PasswordGenerator.IsChecked = false;
-
-                LetterBox.IsChecked = SerialKeyGen.UseLetters;
-
-                DigitBox.IsChecked = SerialKeyGen.UseDigits;
-
-                BigLetterBox.IsChecked = SerialKeyGen.UseBigLetters;
-
-                SymbolBox.IsChecked = SerialKeyGen.UseSymbols;
-
-                SpaceBox.IsChecked = SerialKeyGen.UseSpace;
-            }
-        }
-
-        private void SerialKeyLengthBox_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (!char.IsDigit(e.Key.ConvertToChar()) && e.Key != Key.Back)
-            {
-                e.Handled = true;
-            }
-        }
-
-        private void SerialKeyLengthBox_TextChanged(object sender, TextChangedEventArgs e)
-        {
-            if (!int.TryParse(SerialKeyLengthBox.Text, out SerialKeyGen.Length))
-            {
-                SerialKeyGen.Length = 0;
-            }
-        }
-
-        private void SerialKeySizeBox_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (!char.IsDigit(e.Key.ConvertToChar()) && e.Key != Key.Back)
-            {
-                e.Handled = true;
-            }
-        }
-
-        private void SerialKeySizeBox_TextChanged(object sender, TextChangedEventArgs e)
-        {
-            if (!int.TryParse(SerialKeySizeBox.Text, out SerialKeyGen.Size))
-            {
-                SerialKeyGen.Size = 0;
-            }
-        }
-
-        private void SpaceBox_Click(object sender, RoutedEventArgs e)
-        {
-            if (PasswordGenerator.IsChecked)
-            {
-                PasswordGen.UseSpace = SpaceBox.IsChecked ?? false;
-            }
-            else if (SerialKeyGenerator.IsChecked)
-            {
-                SerialKeyGen.UseSpace = SpaceBox.IsChecked ?? false;
-            }
-        }
-
-        private void SymbolBox_Click(object sender, RoutedEventArgs e)
-        {
-            if (PasswordGenerator.IsChecked)
-            {
-                PasswordGen.UseSymbols = SymbolBox.IsChecked ?? false;
-            }
-            else if (SerialKeyGenerator.IsChecked)
-            {
-                SerialKeyGen.UseSymbols = SymbolBox.IsChecked ?? false;
-            }
-        }
+    protected override void OnClosed(EventArgs e)
+    {
+        trayIcon.Visible = false;
+        trayIcon.Dispose();
+        trayContextMenu.Dispose();
+        trayAppIcon.Dispose();
+        trayIconStream.Dispose();
+        webViewHost.Child = null;
+        blazorWebView.Dispose();
+        base.OnClosed(e);
     }
 }

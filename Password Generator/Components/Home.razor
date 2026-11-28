@@ -1,0 +1,323 @@
+@page "/"
+@inject IJSRuntime JS
+
+<PageTitle>Password Generator</PageTitle>
+
+<main class="app-shell">
+    <header class="topbar">
+        <img class="brand-mark" src="icon.png" alt="" />
+        <h1>Password Generator</h1>
+    </header>
+
+    <section class="workspace">
+        <div class="card settings-card">
+            <div class="card-heading">
+                <div>
+                    <p class="eyebrow">CREATE A CREDENTIAL</p>
+                    <h2>Generation settings</h2>
+                </div>
+            </div>
+
+            <div class="mode-switch" role="tablist" aria-label="Generator type">
+                <button class="@(isPasswordMode ? "mode-button selected" : "mode-button")"
+                        role="tab" aria-selected="@isPasswordMode" @onclick="() => generatorMode = GeneratorMode.Password">
+                    Password
+                </button>
+                <button class="@(isSerialKeyMode ? "mode-button selected" : "mode-button")"
+                        role="tab" aria-selected="@isSerialKeyMode" @onclick="() => generatorMode = GeneratorMode.SerialKey">
+                    Serial key
+                </button>
+                <button class="@(isPinMode ? "mode-button selected" : "mode-button")"
+                        role="tab" aria-selected="@isPinMode" @onclick="() => generatorMode = GeneratorMode.Pin">
+                    PIN code
+                </button>
+            </div>
+
+            @if (isPasswordMode)
+            {
+                <label class="field-label" for="password-length">Password length <span>@passwordLength characters</span></label>
+                <div class="length-control">
+                    <input class="length-slider" type="range" min="1" max="256" step="1"
+                           aria-label="Password length slider" @bind="passwordLength" @bind:event="oninput" />
+                    <input id="password-length" class="number-input length-number" type="number" min="1" max="256"
+                           @bind="passwordLength" />
+                </div>
+            }
+            else if (isPinMode)
+            {
+                <label class="field-label" for="pin-length">PIN length <span>@pinLength digits</span></label>
+                <div class="length-control">
+                    <input class="length-slider" type="range" min="4" max="12" step="1"
+                           aria-label="PIN length slider" @bind="pinLength" @bind:event="oninput" />
+                    <input id="pin-length" class="number-input length-number" type="number" min="4" max="12"
+                           @bind="pinLength" />
+                </div>
+                <p class="helper-text">Digits only (0–9). Repeated digits are allowed by default.</p>
+            }
+            else
+            {
+                <div class="field-row">
+                    <div>
+                        <label class="field-label" for="key-groups">Groups</label>
+                        <input id="key-groups" class="number-input" type="number" min="1" max="24" @bind="groupCount" />
+                    </div>
+                    <div>
+                        <label class="field-label" for="group-size">Characters per group</label>
+                        <input id="group-size" class="number-input" type="number" min="1" max="32" @bind="groupSize" />
+                    </div>
+                </div>
+                <p class="helper-text">Your key will be formatted like <code>XXXXX-XXXXX</code>.</p>
+            }
+
+            @if (!isPinMode)
+            {
+                <div class="divider"></div>
+                <div class="options-heading">
+                    <div>
+                        <h3>Character types</h3>
+                        <p>Choose which characters can be used.</p>
+                    </div>
+                    <button class="text-button" @onclick="SelectRecommended">Recommended</button>
+                </div>
+
+                <div class="options-grid">
+                    <label class="option-card">
+                        <input type="checkbox" @bind="useLowercase" />
+                        <span class="option-icon">a</span>
+                        <span><strong>Lowercase</strong><small>a–z</small></span>
+                    </label>
+                    <label class="option-card">
+                        <input type="checkbox" @bind="useUppercase" />
+                        <span class="option-icon">A</span>
+                        <span><strong>Uppercase</strong><small>A–Z</small></span>
+                    </label>
+                    <label class="option-card">
+                        <input type="checkbox" @bind="useDigits" />
+                        <span class="option-icon">9</span>
+                        <span><strong>Numbers</strong><small>0–9</small></span>
+                    </label>
+                    <label class="option-card">
+                        <input type="checkbox" @bind="useSymbols" />
+                        <span class="option-icon">#</span>
+                        <span><strong>Symbols</strong><small class="symbol-sample">! @@ # $</small></span>
+                    </label>
+                    <label class="option-card">
+                        <input type="checkbox" @bind="useSpaces" />
+                        <span class="option-icon">␠</span>
+                        <span><strong>Spaces</strong><small>Between characters</small></span>
+                    </label>
+                </div>
+            }
+
+            <details class="generation-options" open="@advancedOptionsOpen">
+                <summary @onclick="ToggleAdvancedOptions" @onclick:preventDefault="true">
+                    @(isPinMode ? "PIN options" : "Advanced options")
+                </summary>
+                @if (!isPinMode)
+                {
+                    <label class="toggle-option">
+                        <input type="checkbox" @bind="excludeAmbiguousCharacters" />
+                        <span><strong>Exclude look-alike characters</strong><small>Skip 0, O, 1, I, and l</small></span>
+                    </label>
+                    <label class="toggle-option">
+                        <input type="checkbox" @bind="requireEachCharacterType" />
+                        <span><strong>Include every selected type</strong><small>At least one from each enabled type per password or key group</small></span>
+                    </label>
+                }
+                <label class="toggle-option">
+                    <input type="checkbox" @bind="avoidRepeatingCharacters" />
+                    <span>
+                        <strong>No repeated characters</strong>
+                        <small>@(isPinMode ? "Each digit appears at most once" : "Unique characters within each password or key group")</small>
+                    </span>
+                </label>
+            </details>
+
+        </div>
+
+        <aside class="card result-card">
+            <div class="result-heading">
+                <div>
+                    <p class="eyebrow">YOUR NEW @(isPasswordMode ? "PASSWORD" : isPinMode ? "PIN" : "SERIAL KEY")</p>
+                    <h2>Ready to use</h2>
+                </div>
+                <span class="result-icon" aria-hidden="true">✓</span>
+            </div>
+
+            <textarea class="result-output" aria-label="Generated value" readonly
+                      placeholder="Your generated value will appear here." @bind="generatedValue"></textarea>
+
+            <div class="result-meta">
+                <span>@(generatedValue.Length == 0 ? "—" : $"{generatedValue.Length} characters")</span>
+                <span class="strength-indicator"><i></i> Secure randomness</span>
+            </div>
+
+            <div class="result-actions">
+                <button class="primary-button" @onclick="Generate">
+                    <span aria-hidden="true">✦</span> Generate @GeneratorName
+                </button>
+                <button class="secondary-button" disabled="@(generatedValue.Length == 0)" @onclick="CopyAsync">
+                    <span aria-hidden="true">▢</span> Copy
+                </button>
+            </div>
+
+            @if (!string.IsNullOrEmpty(statusMessage))
+            {
+                <p class="status-message @(statusIsError ? "error" : "")" role="status">@statusMessage</p>
+            }
+
+            <p class="privacy-note"><span aria-hidden="true">◈</span> Your values are created locally and are never sent anywhere.</p>
+        </aside>
+    </section>
+</main>
+
+@code {
+    private GeneratorMode generatorMode = GeneratorMode.Password;
+    private int passwordLength = 24;
+    private int pinLength = 6;
+    private int groupCount = 4;
+    private int groupSize = 5;
+    private bool useLowercase = true;
+    private bool useUppercase = true;
+    private bool useDigits = true;
+    private bool useSymbols;
+    private bool useSpaces;
+    private bool excludeAmbiguousCharacters;
+    private bool requireEachCharacterType;
+    private bool avoidRepeatingCharacters;
+    private bool advancedOptionsOpen;
+    private bool advancedOptionsChangedByUser;
+    private string generatedValue = string.Empty;
+    private string? statusMessage;
+    private bool statusIsError;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        bool savedState = await JS.InvokeAsync<bool>("passwordGeneratorPreferences.getAdvancedOptionsOpen");
+        if (!advancedOptionsChangedByUser)
+        {
+            advancedOptionsOpen = savedState;
+        }
+
+        StateHasChanged();
+    }
+
+    private bool isPasswordMode => generatorMode == GeneratorMode.Password;
+
+    private bool isPinMode => generatorMode == GeneratorMode.Pin;
+
+    private bool isSerialKeyMode => generatorMode == GeneratorMode.SerialKey;
+
+    private string GeneratorName => isPasswordMode ? "password" : isPinMode ? "PIN code" : "serial key";
+
+    private void SelectRecommended()
+    {
+        useLowercase = true;
+        useUppercase = true;
+        useDigits = true;
+        useSymbols = false;
+        useSpaces = false;
+    }
+
+    private async Task ToggleAdvancedOptions()
+    {
+        advancedOptionsChangedByUser = true;
+        advancedOptionsOpen = !advancedOptionsOpen;
+        await JS.InvokeVoidAsync(
+            "passwordGeneratorPreferences.setAdvancedOptionsOpen",
+            advancedOptionsOpen);
+    }
+
+    private void Generate()
+    {
+        if (!isPinMode && !useLowercase && !useUppercase && !useDigits && !useSymbols)
+        {
+            SetStatus("Select at least one character type.", isError: true);
+            return;
+        }
+
+        if (isPasswordMode && (passwordLength < 1 || passwordLength > 256))
+        {
+            SetStatus("Password length must be between 1 and 256.", isError: true);
+            return;
+        }
+
+        if (isPinMode && (pinLength < 4 || pinLength > 12))
+        {
+            SetStatus("PIN length must be between 4 and 12 digits.", isError: true);
+            return;
+        }
+
+        if (isSerialKeyMode && (groupCount < 1 || groupCount > 24 || groupSize < 1 || groupSize > 32))
+        {
+            SetStatus("Choose 1–24 groups and 1–32 characters per group.", isError: true);
+            return;
+        }
+
+        StringBasedGenerator generator = isPasswordMode
+            ? new PasswordGenerator { Length = passwordLength }
+            : isPinMode
+                ? new PinCodeGenerator { Length = pinLength }
+                : new SerialKeyGenerator { Length = groupCount, Size = groupSize };
+
+        if (!isPinMode)
+        {
+            generator.UseLetters = useLowercase;
+            generator.UseBigLetters = useUppercase;
+            generator.UseDigits = useDigits;
+            generator.UseSymbols = useSymbols;
+            generator.UseSpace = useSpaces;
+            generator.ExcludeAmbiguousCharacters = excludeAmbiguousCharacters;
+            generator.RequireEachCharacterType = requireEachCharacterType;
+        }
+
+        generator.AvoidRepeatingCharacters = avoidRepeatingCharacters;
+
+        try
+        {
+            generatedValue = generator.Generate();
+            SetStatus("Generated locally.", isError: false);
+        }
+        catch (InvalidOperationException exception)
+        {
+            SetStatus(exception.Message, isError: true);
+        }
+    }
+
+    private async Task CopyAsync()
+    {
+        if (generatedValue.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", generatedValue);
+            SetStatus("Copied to clipboard.", isError: false);
+        }
+        catch (JSException)
+        {
+            SetStatus("Clipboard access failed. Select and copy the value manually.", isError: true);
+        }
+    }
+
+    private void SetStatus(string message, bool isError)
+    {
+        statusMessage = message;
+        statusIsError = isError;
+    }
+
+    private enum GeneratorMode
+    {
+        Password,
+        SerialKey,
+        Pin
+    }
+
+}

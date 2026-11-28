@@ -1,21 +1,6 @@
-﻿<Application
-    x:Class="Generator.App"
+<Application
+    x:Class="Password_Generator.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    StartupUri="MainWindow.xaml">
-    
-    <Application.Resources>
-        
-        <ResourceDictionary>
-            
-            <ResourceDictionary.MergedDictionaries>
-                
-                <ResourceDictionary Source="Styles/Button.xaml" />
-                
-            </ResourceDictionary.MergedDictionaries>
-            
-        </ResourceDictionary>
-        
-    </Application.Resources>
-    
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources />
 </Application>
