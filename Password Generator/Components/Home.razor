@@ -20,15 +20,15 @@
 
             <div class="mode-switch" role="tablist" aria-label="Generator type">
                 <button class="@(isPasswordMode ? "mode-button selected" : "mode-button")"
-                        role="tab" aria-selected="@isPasswordMode" @onclick="() => generatorMode = GeneratorMode.Password">
+                        role="tab" aria-selected="@isPasswordMode" @onclick="() => SetGeneratorMode(GeneratorMode.Password)">
                     Password
                 </button>
                 <button class="@(isSerialKeyMode ? "mode-button selected" : "mode-button")"
-                        role="tab" aria-selected="@isSerialKeyMode" @onclick="() => generatorMode = GeneratorMode.SerialKey">
+                        role="tab" aria-selected="@isSerialKeyMode" @onclick="() => SetGeneratorMode(GeneratorMode.SerialKey)">
                     Serial key
                 </button>
                 <button class="@(isPinMode ? "mode-button selected" : "mode-button")"
-                        role="tab" aria-selected="@isPinMode" @onclick="() => generatorMode = GeneratorMode.Pin">
+                        role="tab" aria-selected="@isPinMode" @onclick="() => SetGeneratorMode(GeneratorMode.Pin)">
                     PIN code
                 </button>
             </div>
@@ -214,6 +214,19 @@
     private bool isSerialKeyMode => generatorMode == GeneratorMode.SerialKey;
 
     private string GeneratorName => isPasswordMode ? "password" : isPinMode ? "PIN code" : "serial key";
+
+    private void SetGeneratorMode(GeneratorMode mode)
+    {
+        if (generatorMode == mode)
+        {
+            return;
+        }
+
+        generatorMode = mode;
+        generatedValue = string.Empty;
+        statusMessage = null;
+        statusIsError = false;
+    }
 
     private void SelectRecommended()
     {
