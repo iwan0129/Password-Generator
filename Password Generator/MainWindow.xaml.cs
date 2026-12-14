@@ -39,7 +39,7 @@ public partial class MainWindow : Window
         };
         trayIcon.DoubleClick += (_, _) => RestoreFromTray();
 
-        blazorWebView = new BlazorWebView
+        blazorWebView = new AppBlazorWebView
         {
             HostPage = "wwwroot\\index.html",
             Services = ((App)System.Windows.Application.Current).Services
@@ -53,6 +53,21 @@ public partial class MainWindow : Window
         };
         blazorWebView.RootComponents.Add(new RootComponent("#app", typeof(Home), null));
         webViewHost.Child = blazorWebView;
+    }
+
+    /// <summary>Serves <c>wwwroot</c> from the directory containing the executable,
+    /// where single-file publish places it; in development this falls back to the
+    /// default behavior and the static content provider is used.</summary>
+    private sealed class AppBlazorWebView : BlazorWebView
+    {
+        public override Microsoft.Extensions.FileProviders.IFileProvider CreateFileProvider(string contentRootDir)
+        {
+            string? applicationDirectory = Path.GetDirectoryName(Environment.ProcessPath);
+            string contentRoot = applicationDirectory is null
+                ? contentRootDir
+                : Path.Combine(applicationDirectory, "wwwroot");
+            return base.CreateFileProvider(contentRoot);
+        }
     }
 
     private void OnWindowStateChanged(object? sender, EventArgs e)
